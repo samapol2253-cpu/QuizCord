@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="apps/rustcord/assets/rustcord.svg" width="128" alt="RustCord logo">
+<img src="docs/social-preview.png" width="800" alt="QuizCord banner">
 
-# RustCord
+# QuizCord
 
-**A lightweight, native Discord client for Windows, Linux and macOS, written in Rust.**<br>
+**A lightweight, native Discord client for Windows, written in Rust.**<br>
 No Electron, no browser engine: one small program that looks and feels like Discord.
 
-<a href="#downloads">📦 Downloads</a> •
+<a href="https://github.com/samapol2253-cpu/QuizCord/releases">📦 Downloads</a> •
 <a href="#highlights">⚡ Highlights</a> •
 <a href="#showcase">✨ Showcase</a> •
 <a href="#benchmarks">📊 Benchmarks</a> •
@@ -17,12 +17,12 @@ No Electron, no browser engine: one small program that looks and feels like Disc
 <a href="#architecture">🏗️ Architecture</a> •
 <a href="#faq">❓ FAQ</a>
 
-[![Release](https://img.shields.io/github/v/release/VRonGitHub/RustCord?label=release&color=5865F2)](https://github.com/VRonGitHub/RustCord/releases)
-[![Downloads](https://img.shields.io/github/downloads/VRonGitHub/RustCord/total?color=3ba55c)](https://github.com/VRonGitHub/RustCord/releases)
-[![Stars](https://img.shields.io/github/stars/VRonGitHub/RustCord?color=f0b232)](https://github.com/VRonGitHub/RustCord/stargazers)
+[![Release](https://img.shields.io/github/v/release/samapol2253-cpu/QuizCord?label=release&color=ff5c22)](https://github.com/samapol2253-cpu/QuizCord/releases)
+[![Downloads](https://img.shields.io/github/downloads/samapol2253-cpu/QuizCord/total?color=3ba55c)](https://github.com/samapol2253-cpu/QuizCord/releases)
+[![Stars](https://img.shields.io/github/stars/samapol2253-cpu/QuizCord?color=f0b232)](https://github.com/samapol2253-cpu/QuizCord/stargazers)
 ![Rust](https://img.shields.io/badge/rust-1.98%2B-dea584?logo=rust)
 ![UI](https://img.shields.io/badge/ui-egui%20%2F%20OpenGL-e67e22)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20(experimental)-0078d6)
+![Platform](https://img.shields.io/badge/platform-Windows-0078d6)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-ed4245)](LICENSE)
 
 <a href="https://buymeacoffee.com/vr_official"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="44" alt="Fund RustCord on Buy Me a Coffee"></a>

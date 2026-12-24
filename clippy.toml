@@ -1,0 +1,3 @@
+# Names, not code, in doc comments (the vendored egui crates turn on
+# clippy::doc_markdown). ".." keeps clippy's own list.
+doc-valid-idents = ["RustCord", "ClearType", ".."]

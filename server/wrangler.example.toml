@@ -1,0 +1,9 @@
+name = "rustcord-registry"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rustcord-registry"
+# From `npx wrangler d1 create rustcord-registry` (README.md, step 2).
+database_id = "<the database_id wrangler printed>"

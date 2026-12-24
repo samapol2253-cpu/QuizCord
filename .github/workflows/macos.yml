@@ -1,0 +1,135 @@
+# Builds RustCord for macOS on GitHub's machines: an Apple Silicon and an Intel
+# build, joined into one RustCord.app in a .dmg. Every run starts the app on a
+# Mac and keeps screenshots of it; every push gets the .dmg under the run's
+# "Artifacts". A version tag (v1.2.3) also attaches it to that version's draft
+# release, next to the Windows installer; the release is published once
+# everything is attached (releases are immutable from then on, with GitHub's
+# release attestation).
+name: macOS build
+
+on:
+  push:
+    branches: [main, macos]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The oldest macOS RustCord runs on, for Rust and the bundled C libraries alike.
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install nasm
+        # The H.264 decoder's assembly on Intel (it builds without, slower).
+        if: matrix.target == 'x86_64-apple-darwin'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install nasm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build
+        # The badge registry's address comes from a repository secret, like
+        # registry-url.local on Windows; without it the build has no registry.
+        env:
+          RUSTCORD_REGISTRY_URL: ${{ secrets.RUSTCORD_REGISTRY_URL }}
+        run: cargo build --locked --release -p rustcord --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rustcord-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/rustcord
+          retention-days: 3
+
+  test:
+    # Next to the builds, on Apple Silicon: the Intel build is the same code.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked -p discord -p rencord -p voice -p rustcord
+
+  package:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: rustcord-*
+
+      - name: Package
+        run: sh packaging/macos/package.sh rustcord-aarch64-apple-darwin/rustcord rustcord-x86_64-apple-darwin/rustcord
+
+      - name: Smoke test
+        run: sh packaging/macos/smoke-test.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rustcord-macos-smoke-test
+          path: dist/smoke/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rustcord-macos-universal
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+
+  release:
+    # The only job that may write to the repository: it attaches what `package`
+    # made, and runs nothing from the repository itself. A failed smoke test
+    # stops it, as before.
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: rustcord-macos-universal
+          path: dist
+
+      - name: Attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/*.dmg dist/*.dmg.sha256 --clobber

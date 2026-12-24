@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = ["crates/discord", "crates/rencord", "crates/voice", "apps/rustcord", "apps/setup"]
+# Everything but the Windows installer: `cargo run` at the root starts RustCord,
+# and `cargo build` builds only RustCord. build-installer.cmd builds the
+# installer by name (-p rustcord-setup), and --workspace still takes it in.
+default-members = ["crates/discord", "crates/rencord", "crates/voice", "apps/rustcord"]
+
+[workspace.package]
+version = "0.4.50-beta.2"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+# The oldest Rust that builds RustCord (wreq, the API connection in crates/discord).
+rust-version = "1.98"
+
+# Dependencies (egui, image and audio decoding, crypto) are optimised even in
+# debug builds, otherwise drawing, decoding and voice crawl.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# The voice crate's patched dependencies (from Serein, see crates/voice/NOTICE.md):
+# davey without openmls' `js` feature, hpke-rs with a security backport.
+[patch.crates-io]
+davey = { path = "crates/voice/vendor/davey" }
+hpke-rs = { path = "crates/voice/vendor/hpke-rs" }
+# eframe 0.29.1 that doesn't draw a frame again when it would look the same as
+# the one on screen, and wakes no frame for raw mouse motion (see
+# crates/vendor/eframe/src/native/glow_integration.rs).
+eframe = { path = "crates/vendor/eframe" }
+# egui_glow 0.29.1 with text shaded like Chrome's (see crates/vendor/egui_glow/src/painter.rs).
+egui_glow = { path = "crates/vendor/egui_glow" }
+# egui-winit 0.29.1 that keeps text typed with AltGr as Ctrl + Alt on Windows,
+# and off Windows reports a paste with no text on the clipboard (a picture) as
+# an empty paste (see on_keyboard_input in crates/vendor/egui-winit/src/lib.rs).
+egui-winit = { path = "crates/vendor/egui-winit" }
+# epaint 0.29.1 with text laid out like a browser: sizes and glyph advances not
+# rounded to whole pixels, GPOS kerning, and shaped, right-to-left Arabic and
+# Hebrew (see crates/vendor/epaint/src/text).
+epaint = { path = "crates/vendor/epaint" }

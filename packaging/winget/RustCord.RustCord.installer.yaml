@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: RustCord.RustCord
+PackageVersion: $version
+InstallerLocale: en-US
+InstallerType: exe
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+  InstallLocation: --dir "<INSTALLPATH>"
+UpgradeBehavior: install
+ProductCode: RustCord
+ReleaseDate: $date
+AppsAndFeaturesEntries:
+- DisplayName: RustCord
+  Publisher: RustCord
+  DisplayVersion: $version
+  ProductCode: RustCord
+InstallationMetadata:
+  DefaultInstallLocation: '%LOCALAPPDATA%\Programs\RustCord'
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+MinimumOSVersion: 10.0.18362.0
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/VRonGitHub/RustCord/releases/download/v$version/RustCordSetup-$version.exe
+  InstallerSha256: $sha256
+ManifestType: installer
+ManifestVersion: 1.28.0

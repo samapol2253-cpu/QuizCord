@@ -1,0 +1,72 @@
+[package]
+name = "rustcord-setup"
+description = "RustCord's Windows installer and uninstaller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# Three programs: RustCordSetup (rustcord.exe and the uninstaller are
+# appended to it as a ZIP archive), the small uninstaller it leaves in the
+# install folder, and the build step that appends them.
+# Build it all with build-installer.cmd at the repository root.
+[[bin]]
+name = "rustcord-setup"
+path = "src/main.rs"
+
+[[bin]]
+name = "rustcord-uninstall"
+path = "src/bin/uninstall.rs"
+
+[[bin]]
+name = "rustcord-pack"
+path = "src/bin/pack.rs"
+
+# Signs the installer for the auto-updater (build-installer.cmd runs it when
+# the maintainer's update key is on the PC).
+[[bin]]
+name = "rustcord-sign"
+path = "src/bin/sign.rs"
+
+[dependencies]
+flate2 = "1"
+# rustcord-sign (all three already in the build: ed25519-dalek and sha2
+# through the voice crate's MLS, getrandom through rand).
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+sha2 = "0.10"
+getrandom = "0.2"
+
+[build-dependencies]
+embed-resource = "2"
+
+[target.'cfg(windows)'.dependencies]
+# rustcord-sign's key, sealed to the Windows account (DPAPI), as RustCord's
+# caches are; the version and features RustCord already uses.
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography"] }
+windows = { version = "0.58", features = [
+    "Foundation_Numerics",
+    "Win32_Foundation",
+    # Windows' display languages, for the windows' words (src/i18n.rs).
+    "Win32_Globalization",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Security",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_RestartManager",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }

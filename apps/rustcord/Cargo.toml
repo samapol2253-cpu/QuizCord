@@ -1,0 +1,156 @@
+[package]
+name = "rustcord"
+description = "RustCord: a native Discord client written in Rust, with the Rencord mod system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+discord = { path = "../../crates/discord" }
+rencord = { path = "../../crates/rencord" }
+voice = { path = "../../crates/voice" }
+chrono = "0.4"
+# The PC's time zone for the client identity (already in the graph through chrono).
+iana-time-zone = "0.1"
+directories = "5"
+eframe = "0.29"
+# (Not its "file" feature: no picture is read from a file:// address, and a
+# message must never be able to make RustCord open one.)
+egui_extras = { version = "0.29", features = ["image", "gif", "svg", "datepicker"] }
+# Pictures inside SVGs (Discord's Nitro Home art embeds PNGs): resvg is in
+# the build through egui_extras' "svg"; this turns on its decoders.
+resvg = { version = "0.37", default-features = false, features = ["raster-images"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+# Pasting pictures and files into the message box (egui only pastes text).
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+env_logger = "0.11"
+# READY snapshot cache (zlib) and memory-mapped system fonts.
+flate2 = "1"
+memmap2 = "0.9"
+# The names of installed fonts, for the font a theme asks for (already in the
+# graph through ab_glyph).
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
+# The saved login: Windows Credential Manager, the macOS Keychain, and on Linux
+# the desktop's keyring (Secret Service: GNOME Keyring, KWallet), which survives
+# a restart, unlike the kernel keyring alone.
+keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native-sync-persistent", "crypto-rust"] }
+log = "0.4"
+mimalloc = { version = "0.1", default-features = false }
+# mi_collect / statistics (handing freed memory back to Windows when idle).
+libmimalloc-sys = { version = "0.1", features = ["extended"] }
+# TLS and the rest come from crates/discord's reqwest (rustls, not the system's).
+reqwest = { version = "0.12", default-features = false }
+rand = "0.8"
+base64 = "0.22"
+# Discord's blurred picture previews (ThumbHash), shown while pictures load.
+thumbhash = "0.1"
+# Video frames go into egui textures as a plain copy (Color32 is Pod), and
+# decoded pictures become egui's pixels where they are (`try_cast_vec`).
+bytemuck = { version = "1", features = ["extern_crate_alloc"] }
+# Animation frames kept compressed (each one as its change from the last).
+lz4_flex = { version = "0.11", default-features = false, features = ["safe-encode", "safe-decode"] }
+rfd = "0.15"
+url = "2"
+wry = "=0.57.0"
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-all"] }
+serde = "1"
+serde_json = "1"
+# Lottie stickers drawn into frames (src/lottie.rs); already in the build through resvg.
+tiny-skia = "0.11"
+# RustCord user registry keys (hashed Discord IDs, see src/registry.rs).
+sha2 = "0.10"
+# The Translate plugin, on this PC (src/translate.rs): Firefox Translations'
+# engine in Rust (MPL-2.0; its scalar kernel, no C++ build, and its int8
+# embeddings, ~50 MB less RAM), whatlang to tell which language a message
+# is in, and zstd (already in the build through reqwest) for the models.
+fxtranslate = { version = "0.5", default-features = false, features = ["lean-embed", "mmap"] }
+whatlang = "0.18"
+zstd = { version = "0.14", default-features = false }
+# The update key's signature on installers (src/updater.rs); already in the
+# build through the voice crate's MLS.
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util"] }
+
+[features]
+# Developer aid: track who owns the heap (see src/memprof.rs).
+memprof = []
+# Developer hooks (RUSTCORD_DEV_VIEW, RUSTCORD_DEV_INPUT, RUSTCORD_DUMP_API…) in a
+# release build; debug builds always have them (see src/diagnostics.rs).
+dev-hooks = []
+
+[build-dependencies]
+embed-resource = "2"
+# The translation packs (src/i18n.rs): i18n/*.json read and deflated at build
+# time. Both are already in the build.
+flate2 = "1"
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Video decoding (GStreamer, as Go Live's screen capture in crates/voice uses):
+# MP4/WebM clips, video stills and the inline player's sound.
+gstreamer = "=0.25.3"
+gstreamer-app = "=0.25.2"
+gstreamer-video = "=0.25.3"
+# The notification-area icon (StatusNotifierItem over D-Bus). Pure Rust: no
+# extra C library to install, unlike the AppIndicator bindings.
+ksni = { version = "0.3", features = ["blocking"] }
+# The embedded web pages are WebKitGTK views there: GTK is started and pumped
+# by src/linux.rs. The version wry 0.57 uses.
+gtk = "0.18"
+# The window's X connection and winit's Xlib error hook (src/linux.rs): the
+# versions eframe 0.29 uses.
+winit = { version = "0.30", default-features = false, features = ["x11", "rwh_06"] }
+raw-window-handle = "0.6"
+# glibc's malloc_trim (src/diagnostics.rs), at the version already in the
+# build, and clips' frames in memory of their own (src/video.rs).
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The Process Viewer's memory and processor figures (src/diagnostics.rs), and
+# clips' frames in memory of their own (src/video.rs).
+libc = "0.2"
+# The Dock icon's unread badge and the Edit menu (src/tray.rs), at the
+# versions wry already uses.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSDockTile", "NSMenu", "NSMenuItem", "NSResponder"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Registry",
+    # Sealing the on-disk caches (DPAPI, see src/cache.rs).
+    "Win32_Security", "Win32_Security_Cryptography",
+    # Clips' frames in memory of their own (src/video.rs).
+    "Win32_System_Memory",
+    # Where the window's picture is drawn (src/window_frame.rs).
+    "Win32_UI_HiDpi",
+    # The see-through window of the macOS UI theme (src/backdrop.rs).
+    "Win32_UI_Controls",
+    # The in-game overlay: which app is in front, and what it is (src/overlay.rs).
+    "Win32_UI_Accessibility", "Win32_System_Threading",
+    # Which games are running, with Detect Running Games on (src/games.rs).
+    "Win32_System_Diagnostics_ToolHelp"] }
+# The tray icon's mic and headphones, drawn from RustCord's icon font as egui
+# draws it (already in the graph through egui).
+ab_glyph = "0.2"
+# Video decoding (Media Foundation), the spell checker and COM helpers.
+windows = { version = "0.58", features = [
+    "Foundation_Numerics",
+    "Win32_Foundation",
+    # Windows' spell checker (the message box's spell checking).
+    "Win32_Globalization",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_Graphics_Imaging",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_MediaFoundation",
+    "Win32_UI_Shell",
+    # The taskbar button's unread badge (ITaskbarList3::SetOverlayIcon).
+    "Win32_UI_WindowsAndMessaging",
+] }
+# COM objects of RustCord's own (`#[implement]`: a video's bytes lent to
+# Media Foundation, src/video.rs), at the version `windows` uses.
+windows-core = "0.58"
+# The login page's WebView2 events (a process that stopped, a page that
+# didn't load), at the version wry uses.
+webview2-com = "=0.39.1"

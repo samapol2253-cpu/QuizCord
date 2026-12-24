@@ -1,0 +1,8 @@
+# On Windows, the C runtime is built into RustCord's programs (RustCord, the
+# installer and the uninstaller) instead of being loaded from Microsoft's
+# Visual C++ Redistributable. A fresh Windows doesn't have the Redistributable,
+# and there the programs stopped at "VCRUNTIME140.dll was not found". The C and
+# C++ libraries built along the way (BoringSSL, OpenH264, mimalloc, zstd)
+# follow this setting.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

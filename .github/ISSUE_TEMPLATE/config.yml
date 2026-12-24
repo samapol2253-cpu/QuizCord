@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/VRonGitHub/RustCord/security/advisories/new
+    about: Anything that could expose someone's token, account or computer. This is private; please don't open a public issue for it.
+  - name: Questions and answers
+    url: https://github.com/VRonGitHub/RustCord#faq
+    about: Is it safe, where is my login kept, does it run on macOS? The FAQ covers the common questions.

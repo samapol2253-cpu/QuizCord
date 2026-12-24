@@ -1,0 +1,237 @@
+# Puts every published release on Windows' package managers:
+# - Scoop: this repository is a Scoop bucket. bucket/rustcord.json gets the new
+#   version and its installer's SHA-256, committed to main, and
+#   `scoop update rustcord` installs it.
+# - winget: the manifests made from packaging/winget go to microsoft/winget-pkgs
+#   as a pull request, opened with Microsoft's wingetcreate from the fork of
+#   the account whose token is in the WINGET_TOKEN secret (a classic personal
+#   access token with the public_repo scope). Without that secret the
+#   manifests are only made, under the run's Artifacts.
+# A pull request that changes either is checked here: Scoop installs RustCord
+# from the bucket on a Windows machine, and the winget manifests are made.
+name: Package managers
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published release to submit (again), such as 0.4.48"
+        required: true
+  pull_request:
+    paths:
+      - bucket/**
+      - packaging/winget/**
+      - .github/workflows/package-managers.yml
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # The release (for a pull request, the latest one) and its Windows
+    # installer's SHA-256, which must be the one published beside it.
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+      sha256: ${{ steps.find.outputs.sha256 }}
+      date: ${{ steps.find.outputs.date }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -eu
+          case "$GITHUB_EVENT_NAME" in
+            release) version=${TAG#v} ;;
+            workflow_dispatch) version=${INPUT#v} ;;
+            *) version=$(gh release view --json tagName --jq .tagName); version=${version#v} ;;
+          esac
+          if ! printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::Not a version: $version"
+            exit 1
+          fi
+          gh release view "v$version" --json isDraft,isPrerelease,publishedAt > release.json
+          if ! jq -e '.isDraft == false and .isPrerelease == false' release.json > /dev/null; then
+            echo "::error::v$version isn't a published release"
+            exit 1
+          fi
+          setup="RustCordSetup-$version.exe"
+          gh release download "v$version" -p "$setup" -p "$setup.sha256"
+          sha256=$(sha256sum "$setup" | cut -d ' ' -f 1)
+          published=$(cut -d ' ' -f 1 < "$setup.sha256" | tr 'A-F' 'a-f')
+          if [ "$sha256" != "$published" ]; then
+            echo "::error::$setup's SHA-256 is $sha256, its .sha256 says $published"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "sha256=$sha256"
+            echo "date=$(jq -r '.publishedAt[0:10]' release.json)"
+          } >> "$GITHUB_OUTPUT"
+
+  scoop:
+    # The only job that may write to the repository: it changes
+    # bucket/rustcord.json on main, and never to an older version.
+    needs: release
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Put the release in bucket/rustcord.json
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          SHA256: ${{ needs.release.outputs.sha256 }}
+        run: |
+          python3 - bucket/rustcord.json "$VERSION" "$SHA256" <<'EOF'
+          import json, sys
+          path, version, sha256 = sys.argv[1:]
+          with open(path, encoding="utf-8") as f:
+              manifest = json.load(f)
+          number = lambda v: tuple(int(p) for p in v.split("."))
+          if number(version) <= number(manifest["version"]):
+              print(f"bucket/rustcord.json already has {manifest['version']}")
+              sys.exit(0)
+          manifest["version"] = version
+          download = manifest["architecture"]["64bit"]
+          download["url"] = manifest["autoupdate"]["architecture"]["64bit"]["url"].replace("$version", version)
+          download["hash"] = sha256
+          with open(path, "w", encoding="utf-8", newline="\n") as f:
+              json.dump(manifest, f, indent=4, ensure_ascii=False)
+              f.write("\n")
+          EOF
+
+      - name: Commit it to main
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -eu
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "Scoop bucket: RustCord $VERSION"
+          for attempt in 1 2 3; do
+            if git push -q origin HEAD:main; then
+              exit 0
+            fi
+            git pull -q --rebase origin main
+          done
+          exit 1
+
+  scoop-check:
+    # What a Scoop user gets: RustCord installed from the bucket, without the
+    # uninstaller (so it leaves updating to Scoop), with its Start menu
+    # shortcut; then uninstalled again.
+    needs: release
+    if: github.event_name == 'pull_request'
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile install-scoop.ps1
+          ./install-scoop.ps1 -RunAsAdmin
+          Join-Path $env:USERPROFILE 'scoop\shims' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install RustCord with it
+        # As the README says, with this checkout as the bucket (on a branch, so
+        # that Scoop's clone of it has one; as a file:// URL, which Scoop takes
+        # for a Git URL where it refuses a plain folder).
+        shell: pwsh
+        run: |
+          git checkout -q -B bucket-under-test
+          scoop bucket add rustcord "file:///$($PWD.Path -replace '\\', '/')"
+          if ($LASTEXITCODE) { throw "scoop bucket add failed" }
+          scoop install rustcord/rustcord
+          if ($LASTEXITCODE) { throw "scoop install failed" }
+          $dir = scoop prefix rustcord
+          if (-not (Test-Path "$dir\rustcord.exe")) { throw "rustcord.exe isn't in $dir" }
+          if (Test-Path "$dir\rustcord-uninstall.exe") { throw "the uninstaller is in $dir, so RustCord would update itself there" }
+          $link = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Scoop Apps\RustCord.lnk'
+          if (-not (Test-Path $link)) { throw "no Start menu shortcut at $link" }
+
+      - name: Check the manifest updates itself
+        # Scoop's own checker (as its Excavator runs it) finds the latest
+        # release and makes its download and hash from "autoupdate": they must
+        # be the ones in the manifest.
+        shell: pwsh
+        run: |
+          $before = Get-Content bucket/rustcord.json -Raw | ConvertFrom-Json
+          & "$(scoop prefix scoop)\bin\checkver.ps1" -App rustcord -Dir bucket -ForceUpdate
+          $after = Get-Content bucket/rustcord.json -Raw | ConvertFrom-Json
+          foreach ($field in 'url', 'hash') {
+            $was = $before.architecture.'64bit'.$field
+            $now = $after.architecture.'64bit'.$field
+            if ($was -ne $now) { throw "autoupdate makes $field '$now', the manifest has '$was'" }
+          }
+          if ($before.version -ne $after.version) { throw "the latest release is $($after.version), the manifest has $($before.version)" }
+
+      - name: Uninstall it
+        shell: pwsh
+        run: |
+          scoop uninstall rustcord
+          if ($LASTEXITCODE) { throw "scoop uninstall failed" }
+
+  winget:
+    needs: release
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Make the manifests
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          SHA256: ${{ needs.release.outputs.sha256 }}
+          DATE: ${{ needs.release.outputs.date }}
+        run: ./packaging/winget/make-manifests.ps1 -Version $env:VERSION -Sha256 $env:SHA256 -Date $env:DATE -Out manifests
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winget-manifests
+          path: manifests
+
+      - name: Submit them to winget
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) {
+            "::notice::No WINGET_TOKEN secret, so the manifests weren't submitted to winget."
+            exit 0
+          }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          $signature = Get-AuthenticodeSignature wingetcreate.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "wingetcreate.exe isn't signed by Microsoft"
+          }
+          # No usage data to Microsoft from this run.
+          $state = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsPackageManagerManifestCreator'
+          New-Item -ItemType Directory -Force $state | Out-Null
+          '{"Telemetry":{"disable":true}}' | Out-File (Join-Path $state 'settings.json') -Encoding ascii
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh api repos/microsoft/winget-pkgs/contents/manifests/r/RustCord/RustCord --silent 2>$null
+          $listed = $LASTEXITCODE -eq 0
+          $title = if ($listed) { "New version: RustCord.RustCord version $env:VERSION" } else { "New package: RustCord.RustCord version $env:VERSION" }
+          ./wingetcreate.exe submit --no-open --prtitle $title manifests
+          if ($LASTEXITCODE) { throw "wingetcreate submit failed" }

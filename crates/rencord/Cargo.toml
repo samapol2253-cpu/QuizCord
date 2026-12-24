@@ -1,0 +1,16 @@
+[package]
+name = "rencord"
+description = "Rencord: RustCord's native client-mod system (plugins + theme translation)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+chrono = "0.4"
+discord = { path = "../discord" }
+log = "0.4"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"

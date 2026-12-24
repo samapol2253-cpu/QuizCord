@@ -1,0 +1,33 @@
+name: Feature request
+description: Something Discord has that RustCord is missing, or a new idea.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please [search the open issues](https://github.com/VRonGitHub/RustCord/issues) first, in case someone has asked already. If so, a 👍 on that issue helps more than a new one.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of request is it?
+      options:
+        - A Discord feature RustCord doesn't have yet
+        - A new idea that Discord doesn't have
+        - A Rencord plugin
+        - Linux or other platform support
+    validations:
+      required: true
+
+  - type: textarea
+    id: request
+    attributes:
+      label: What would you like?
+      description: For a Discord feature, say where it is in Discord. A screenshot helps.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help you?

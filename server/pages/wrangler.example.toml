@@ -1,0 +1,12 @@
+# The registry as a Cloudflare Pages project (address: <name>.pages.dev),
+# for accounts without a workers.dev subdomain. Same code and database as
+# ../wrangler.toml; deploy from this folder with:
+#   npx wrangler pages deploy
+name = "rustcord-registry"
+pages_build_output_dir = "./dist"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rustcord-registry"
+database_id = "<the database_id wrangler printed>"

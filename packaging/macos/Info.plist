@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- RustCord.app's description; package.sh fills in @VERSION@. The identifier
+     matches the folders RustCord keeps its settings and cache in. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>RustCord</string>
+    <key>CFBundleDisplayName</key>
+    <string>RustCord</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.RustCord.RustCord</string>
+    <key>CFBundleExecutable</key>
+    <string>rustcord</string>
+    <key>CFBundleIconFile</key>
+    <string>RustCord</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.social-networking</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+    <!-- Without it macOS ends the app the moment a call opens the microphone. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>RustCord uses your microphone in voice calls.</string>
+    <!-- The same for the camera (Settings → Experimental → Cameras on macOS). -->
+    <key>NSCameraUsageDescription</key>
+    <string>RustCord uses your camera when you turn on video in a call.</string>
+</dict>
+</plist>

@@ -1,0 +1,88 @@
+name: Bug report
+description: Something in RustCord is broken or behaves differently from Discord.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please [search the open issues](https://github.com/VRonGitHub/RustCord/issues) first, in case it's already known.
+
+        **Never post your Discord token**, and don't report RustCord problems to Discord: RustCord is unofficial.
+
+  - type: input
+    id: version
+    attributes:
+      label: RustCord version
+      description: Shown in Settings → About.
+      placeholder: "0.4.37"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (X11)
+        - Linux (Wayland)
+        - macOS
+    validations:
+      required: true
+
+  - type: input
+    id: os-details
+    attributes:
+      label: Distribution and desktop (Linux), or version (macOS)
+      description: "On a Mac, also say whether it has Apple Silicon or Intel."
+      placeholder: "Ubuntu 24.04, GNOME / macOS 15.2, Apple Silicon"
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Chat and messages
+        - Servers, channels and DMs
+        - Voice, video and Go Live
+        - Login and accounts
+        - Themes and appearance
+        - Accessibility
+        - Rencord plugins
+        - Notifications
+        - Performance (RAM, CPU)
+        - Installer and updates
+        - Building from source
+        - Something else
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what you expected instead (or what Discord does).
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a DM
+        2. Paste an image
+        3. ...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log file
+      description: |
+        Settings → Voice & Video → **Log files → Open Folder**, then drag `rustcord.log` in here (`rustcord-previous.log` if RustCord crashed and you've restarted it since).
+        Logs never contain your token, but they can name servers, channels and users, so skim the file before attaching it.
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or video
+      description: Especially for anything that looks different from Discord.

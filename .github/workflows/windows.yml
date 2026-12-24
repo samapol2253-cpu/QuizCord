@@ -1,0 +1,101 @@
+# Builds and tests RustCord on Windows on GitHub's machines, the way the
+# README's Quick Start builds it from source, so a change that breaks the
+# Windows build shows up on its pull request. It builds the installer too,
+# with build-installer.cmd, checks it runs on a fresh Windows and installs
+# without questions, but keeps nothing: the releases' installer is built and
+# published from the maintainer's PC.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install NASM
+        # BoringSSL (crates/discord's connection to Discord) builds its assembly
+        # with it. (LLVM, for its bindings, is already on GitHub's image.)
+        run: |
+          choco install nasm --no-progress -y
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check Cargo.lock is up to date
+        # build-installer.cmd would quietly update it (a version bump needs
+        # that on the maintainer's PC); here it must already match.
+        run: cargo fetch --locked
+
+      - name: Build the installer
+        # RustCord, the uninstaller and the setup program, in release mode.
+        shell: cmd
+        run: build-installer.cmd
+
+      - name: Check the programs need nothing a fresh Windows lacks
+        # A fresh Windows has no Visual C++ Redistributable: RustCord, the
+        # installer and the uninstaller carry the C runtime inside them
+        # (.cargo/config.toml). And the building PC's user folder stays out
+        # of them (build-installer.cmd's path remapping).
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1).FullName
+          $userFolder = "(?i)users[\\/]+$([regex]::Escape((Split-Path $env:USERPROFILE -Leaf)))"
+          $failed = $false
+          foreach ($exe in 'target\release\rustcord.exe', 'target\release\rustcord-uninstall.exe', (Get-Item dist\RustCordSetup-*.exe).FullName) {
+            $name = Split-Path $exe -Leaf
+            $dlls = & $dumpbin /nologo /dependents $exe | Where-Object { $_ -match '^\s+\S+\.dll\s*$' } | ForEach-Object { $_.Trim() }
+            if (-not $dlls) { throw "dumpbin listed no DLLs for $name" }
+            $runtime = $dlls | Where-Object { $_ -match '^(vcruntime|msvcp|concrt|vccorlib|vcomp)' }
+            if ($runtime) {
+              "::error::$name needs $($runtime -join ', ') from the Visual C++ Redistributable"
+              $failed = $true
+            }
+            $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Resolve-Path $exe)))
+            if ($text -match $userFolder) {
+              "::error::$name contains the building PC's user folder ($($Matches[0]))"
+              $failed = $true
+            }
+            "$name loads: $($dlls -join ', ')"
+          }
+          if ($failed) { exit 1 }
+
+      - name: Install and remove it silently, as winget and scripts do
+        run: |
+          $setup = Get-Item dist\RustCordSetup-*.exe
+          $version = $setup.BaseName -replace '^RustCordSetup-'
+          $dir = "$env:RUNNER_TEMP\RustCord"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RustCord'
+          function Wait-Exit($process, $what) {
+            $null = $process.Handle
+            if (-not $process.WaitForExit(120000)) { $process.Kill(); throw "$what was still running after 2 minutes" }
+            if ($process.ExitCode -ne 0) { throw "$what failed (exit code $($process.ExitCode))" }
+          }
+          Wait-Exit (Start-Process $setup.FullName -ArgumentList '/S', '--dir', "`"$dir`"", '--no-desktop', '--no-auto-update' -PassThru) 'The silent install'
+          foreach ($file in 'rustcord.exe', 'rustcord-uninstall.exe') {
+            if (-not (Test-Path "$dir\$file")) { throw "The silent install didn't put $file in $dir" }
+          }
+          $entry = Get-ItemProperty $key
+          if ($entry.DisplayVersion -ne $version) { throw "Installed apps lists version '$($entry.DisplayVersion)', not $version" }
+          "Installed $version in $dir"
+          Wait-Exit (Start-Process "$dir\rustcord-uninstall.exe" -ArgumentList '/S' -PassThru) 'The silent uninstall'
+          # (It hands over to a copy of itself in %TEMP%, which finishes a moment later.)
+          for ($i = 0; $i -lt 60 -and ((Test-Path "$dir\rustcord.exe") -or (Test-Path $key)); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path "$dir\rustcord.exe") { throw "The silent uninstall left $dir\rustcord.exe" }
+          if (Test-Path $key) { throw 'The silent uninstall left the Installed apps entry' }
+          'Removed again'
+
+      - name: Test
+        run: cargo test --locked --workspace
